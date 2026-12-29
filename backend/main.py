@@ -28,6 +28,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, SecretStr, field_validator
 
+from backend.agent import (
+    load_guides,
+    run_confirm as agent_run_confirm,
+    run_message as agent_run_message,
+    set_credential as agent_set_credential,
+    verify_api_key,
+)
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("agent")
 
@@ -61,6 +69,7 @@ class Session:
     provider: str | None = None
     # repr=False keeps secrets out of logs and tracebacks that print the object.
     api_key: str | None = field(default=None, repr=False)
+    key_verified: bool = False
     credentials: dict[str, str] = field(default_factory=dict, repr=False)
     history: list[dict[str, str]] = field(default_factory=list, repr=False)
     contract: dict[str, Any] | None = None
@@ -92,6 +101,8 @@ class Session:
             "mode": self.mode.value,
             "provider": self.provider,
             "has_api_key": self.api_key is not None,
+            "key_verified": self.key_verified,
+            "credential_keys": sorted(k for k, v in self.credentials.items() if v),
             "contract": self.contract,
             "busy": self.busy,
         }
@@ -104,6 +115,7 @@ class Session:
             _close_queue(queue)
         self.subscribers.clear()
         self.api_key = None
+        self.key_verified = False
         self.credentials.clear()
         self.history.clear()
         self.events.clear()
@@ -237,26 +249,16 @@ def current_session(request: Request) -> Session:
 
 
 # --------------------------------------------------------------------------- #
-# Agent hooks (Phase 2 connects these to backend/agent.py)
+# Agent hooks (connected to backend/agent.py)
 # --------------------------------------------------------------------------- #
 async def run_message(session: Session, text: str) -> None:
-    """Skeleton turn that demonstrates live streaming."""
-    session.history.append({"role": "user", "content": text})
-    for number, label in enumerate(("Received your message", "Preparing a reply"), start=1):
-        session.emit("step", {"number": number, "label": label, "status": "running"})
-        await asyncio.sleep(0.4)
-        session.emit("step", {"number": number, "label": label, "status": "done"})
-    reply = f"Skeleton reply (the AI arrives in Phase 2). You said: {text}"
-    session.history.append({"role": "assistant", "content": reply})
-    session.emit("message", {"role": "assistant", "content": reply})
+    """Process one user turn through the 4-mode state machine."""
+    await agent_run_message(session, text)
 
 
 async def run_confirm(session: Session) -> None:
-    """Skeleton execution of a confirmed contract."""
-    session.mode = Mode.EXECUTOR
-    session.emit("log", {"text": "Execution arrives in Phase 2."})
-    session.mode = Mode.INTERVIEWER
-    session.contract = None
+    """Execute the confirmed contract (or enter Guide Mode if setup is incomplete)."""
+    await agent_run_confirm(session)
 
 
 def start_job(session: Session, job: Coroutine[Any, Any, None]) -> None:
@@ -295,6 +297,11 @@ class KeyIn(BaseModel):
     api_key: SecretStr = Field(min_length=10, max_length=300)
 
 
+class CredentialIn(BaseModel):
+    key: str = Field(min_length=1, max_length=64)
+    value: SecretStr = Field(min_length=1, max_length=4000)
+
+
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
@@ -309,6 +316,12 @@ class ChatIn(BaseModel):
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     return {"ok": True}
+
+
+@app.get("/api/guides")
+async def guides() -> dict[str, Any]:
+    """Return setup guides for Guide Mode (zero-tab-switching setup)."""
+    return {"ok": True, "guides": load_guides()}
 
 
 @app.post("/api/session", dependencies=[Depends(same_origin)])
@@ -332,13 +345,55 @@ async def end_session(response: Response, session: Session = Depends(current_ses
 
 @app.post("/api/key", dependencies=[Depends(same_origin)])
 async def set_key(body: KeyIn, session: Session = Depends(current_session)) -> dict[str, Any]:
-    """Hold the user's LLM key in memory. Phase 2 adds live verification."""
+    """Verify the user's LLM API key live, then store it in session memory only."""
     ensure_idle(session)
     key = body.api_key.get_secret_value().strip()
     if len(key) < 10 or not key.isascii() or any(c.isspace() for c in key):
         raise HTTPException(422, "That does not look like an API key. Copy it again and retry.")
-    session.provider, session.api_key = body.provider, key
-    return {"ok": True, "verified": False, **session.public_state()}
+
+    verification = await verify_api_key(body.provider, key)
+    if not verification.get("ok"):
+        status_code = verification.get("status_code")
+        if status_code in (401, 403):
+            http_status = 401
+        elif status_code == 429:
+            http_status = 429
+        else:
+            http_status = 502
+        raise HTTPException(http_status, verification.get("error", "API key verification failed."))
+
+    # Re-check session lifecycle after the network call.
+    if store.get(session.id) is not session:
+        raise HTTPException(401, "Your session has expired. Please reload the page.")
+    ensure_idle(session)
+
+    session.provider = body.provider
+    session.api_key = key
+    session.key_verified = True
+    session.emit("status", session.public_state())
+    session.emit("log", {"level": "info", "text": verification.get("message", "API key verified.")})
+
+    response_payload: dict[str, Any] = {
+        "ok": True,
+        "verified": True,
+        "model": verification.get("model"),
+        **session.public_state(),
+    }
+    if verification.get("warning"):
+        response_payload["warning"] = verification["warning"]
+    return response_payload
+
+
+@app.post("/api/credential", dependencies=[Depends(same_origin)])
+async def save_credential(body: CredentialIn, session: Session = Depends(current_session)) -> dict[str, Any]:
+    """Save an automation credential (such as a webhook URL) in session memory."""
+    ensure_idle(session)
+    result = agent_set_credential(session, body.key, body.value.get_secret_value())
+    if not result.get("ok"):
+        raise HTTPException(422, result.get("error", "Invalid credential."))
+    session.emit("status", session.public_state())
+    session.emit("log", {"level": "info", "text": f"Saved credential: {result['key']}"})
+    return result
 
 
 @app.post("/api/chat", status_code=202, dependencies=[Depends(same_origin)])
