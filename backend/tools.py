@@ -1018,3 +1018,4 @@ async def execute_tool(
         return {"ok": False, "error": f"Tool '{name}' failed unexpectedly ({type(exc).__name__})."}
 
     return {"ok": False, "error": f"Tool '{name}' is not wired up."}
+```
