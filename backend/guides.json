@@ -1,0 +1,114 @@
+{
+  "gemini": {
+    "id": "gemini",
+    "title": "Set up a free Gemini API key (Google AI Studio)",
+    "url": "https://aistudio.google.com/apikey",
+    "credential_key": "api_key",
+    "provider": "gemini",
+    "free_tier": true,
+    "estimated_time": "1 minute",
+    "note": "Free tier requires no credit card. Uses gemini-3.8-flash by default (with gemini-3.5-flash-lite fallback).",
+    "placeholder": "AIza...",
+    "steps": [
+      "Open Google AI Studio API Keys at https://aistudio.google.com/apikey in a new tab or side window.",
+      "Sign in with your Google account and accept the quick terms prompt if it appears.",
+      "Click 'Create API key' (choose a new project or an existing Google Cloud project).",
+      "Copy the generated key right away — it usually starts with 'AIza'.",
+      "Return here, choose 'Gemini' as the provider, and paste the key into the secure API Key box (do not paste it into chat).",
+      "Click Save & Verify. We test the key live and keep it only in server memory for this session."
+    ],
+    "security_tip": "Never share your API key publicly or paste it into chat messages. Closing or resetting your session wipes it from memory."
+  },
+  "groq": {
+    "id": "groq",
+    "title": "Set up a free Groq API key",
+    "url": "https://console.groq.com/keys",
+    "credential_key": "api_key",
+    "provider": "groq",
+    "free_tier": true,
+    "estimated_time": "1 minute",
+    "note": "Fast OpenAI-compatible free tier. Defaults to openai/gpt-oss-120b (fallback openai/gpt-oss-20b); configurable via GROQ_BASE_URL and GROQ_MODEL.",
+    "placeholder": "gsk_...",
+    "steps": [
+      "Open Groq Console API Keys at https://console.groq.com/keys.",
+      "Sign in or create a free Groq account (Google or GitHub sign-in works).",
+      "Click 'Create API Key', give it a short label like 'automation-agent', and click Submit.",
+      "Copy the generated key immediately — it starts with 'gsk_' and is shown only once.",
+      "Return here, choose 'Groq' as the provider, and paste the key into the secure API Key box (do not paste it into chat).",
+      "Click Save & Verify. We check the key live and keep it only in server memory for this session."
+    ],
+    "security_tip": "If you ever suspect a key was exposed, delete it in Groq Console and generate a new one."
+  },
+  "discord_webhook": {
+    "id": "discord_webhook",
+    "title": "Create a Discord Webhook URL",
+    "url": "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks",
+    "credential_key": "webhook_url",
+    "free_tier": true,
+    "estimated_time": "1 minute",
+    "note": "Free on any Discord server where you have 'Manage Webhooks' permission.",
+    "placeholder": "https://discord.com/api/webhooks/...",
+    "steps": [
+      "Open Discord and select the server where you want automation messages posted.",
+      "Click the gear icon next to the target text channel to open 'Edit Channel'.",
+      "Go to 'Integrations' in the left sidebar, then click 'Webhooks'.",
+      "Click 'New Webhook' (or select an existing one), choose a name, and double-check the channel.",
+      "Click 'Copy Webhook URL' — it starts with 'https://discord.com/api/webhooks/'.",
+      "Paste that URL into the secure Credential setup box here (credential key: webhook_url) and save."
+    ],
+    "security_tip": "Anyone with a Discord webhook URL can post to that channel, so treat it like a password and never paste it into chat."
+  },
+  "slack_webhook": {
+    "id": "slack_webhook",
+    "title": "Create a Slack Incoming Webhook URL",
+    "url": "https://api.slack.com/messaging/webhooks",
+    "credential_key": "webhook_url",
+    "free_tier": true,
+    "estimated_time": "2 minutes",
+    "note": "Works with free and paid Slack workspaces (if workspace app installation is allowed).",
+    "placeholder": "https://hooks.slack.com/services/...",
+    "steps": [
+      "Open https://api.slack.com/apps and click 'Create New App' -> 'From scratch'.",
+      "Name your app (for example 'Automation Agent'), pick your workspace, and click 'Create App'.",
+      "In the left menu, open 'Incoming Webhooks' and toggle 'Activate Incoming Webhooks' to On.",
+      "Click 'Add New Webhook to Workspace', select the destination channel, and click 'Allow'.",
+      "Copy the generated URL starting with 'https://hooks.slack.com/services/'.",
+      "Paste it into the secure Credential setup box here (credential key: webhook_url) and save."
+    ],
+    "security_tip": "Slack webhook URLs contain secret tokens in their path. We redact them from logs and never follow redirects when calling them."
+  },
+  "webhook": {
+    "id": "webhook",
+    "title": "Set up a Webhook URL",
+    "url": "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks",
+    "credential_key": "webhook_url",
+    "free_tier": true,
+    "estimated_time": "1-2 minutes",
+    "note": "Accepts any public https:// (or http://) webhook endpoint such as Discord, Slack, Make, or Zapier. Private/local IPs and redirects are blocked for security.",
+    "placeholder": "https://...",
+    "steps": [
+      "Pick where you want results delivered — for example a Discord channel, Slack channel, Make scenario, or Zapier catch hook.",
+      "Copy the public incoming webhook URL from that service (Discord: Channel Settings -> Integrations -> Webhooks; Slack: App -> Incoming Webhooks).",
+      "Paste the URL into the secure Credential setup box here (credential key: webhook_url) — avoid pasting secret URLs into plain chat.",
+      "Click Save. The agent will reference it safely via {{cred:webhook_url}} without echoing the secret back to logs or the AI model."
+    ],
+    "security_tip": "Webhook URLs often contain secret tokens. Your URL is held only in server memory for this session and wiped when you reset or close the session."
+  },
+  "webhook_url": {
+    "id": "webhook_url",
+    "title": "Set up a Webhook URL",
+    "url": "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks",
+    "credential_key": "webhook_url",
+    "free_tier": true,
+    "estimated_time": "1-2 minutes",
+    "note": "Alias for the general Webhook guide so plans that omit guide_id still show setup steps.",
+    "placeholder": "https://...",
+    "steps": [
+      "Choose your destination app (Discord, Slack, Make, Zapier, or another HTTPS webhook receiver).",
+      "Create or open an incoming webhook and copy its public https:// URL.",
+      "Paste it into the secure Credential setup box here (credential key: webhook_url) and save.",
+      "Confirm your plan once saved — the agent will post to it safely without printing the secret URL."
+    ],
+    "security_tip": "Private/local network addresses and HTTP redirects are automatically blocked when sending webhooks."
+  }
+}
