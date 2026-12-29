@@ -13,7 +13,7 @@ Uses a 4-mode single-agent state machine:
 - [x] requirements.txt
 - [x] backend/main.py
 - [ ] backend/agent.py
-- [ ] backend/tools.py
+- [x] backend/tools.py
 - [ ] backend/guides.json
 - [ ] frontend/index.html
 
