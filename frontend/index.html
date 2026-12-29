@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Automation Agent</title>
+  <meta name="description" content="Free, browser-based automation agent with a 4-mode workflow: Interview, Plan Contract, Setup Guide, and live Glass-Box Execution." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            canvas: '#f6f5f2',
+            surface: '#ffffff',
+            subtle: '#efede8',
+            line: '#e4e0d8',
+            ink: '#1a1917',
+            muted: '#625e57',
+            accent: {
+              DEFAULT: '#0f766e',
+              hover: '#0d5f59',
+              soft: '#e8f5f3',
+              ink: '#115e59',
+            },
+            warn: {
+              DEFAULT: '#b45309',
+              soft: '#fdf4e3',
+            },
+            danger: {
+              DEFAULT: '#b91c1c',
+              soft: '#fcecec',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body { height: 100%; background: #f6f5f2; color: #1a1917; }
+    * { box-sizing: border-box; }
+    .scroll-clean::-webkit-scrollbar { width: 7px; height: 7px; }
+    .scroll-clean::-webkit-scrollbar-track { background: transparent; }
+    .scroll-clean::-webkit-scrollbar-thumb { background: #d6d1c7; border-radius: 999px; }
+    .scroll-clean::-webkit-scrollbar-thumb:hover { background: #bdb7ab; }
+    .drawer-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+    }
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .drawer-panel {
+      transform: translateX(100%);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drawer-panel.open {
+      transform: translateX(0);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg-enter { animation: fadeSlideUp 180ms ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 999px;
+      animation: spin 700ms linear infinite;
+      display: inline-block;
+    }
+    .prose-lite p { margin: 0 0 0.5rem 0; }
+    .prose-lite p:last-child { margin-bottom: 0; }
+    .prose-lite ul, .prose-lite ol { margin: 0.35rem 0 0.5rem 1.25rem; }
+    .prose-lite ul { list-style: disc; }
+    .prose-lite ol { list-style: decimal; }
+    .prose-lite li { margin-bottom: 0.2rem; }
+    .prose-lite code {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.85em;
+      background: #efede8;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+    .prose-lite a { color: #0f766e; text-decoration: underline; text-underline-offset: 2px; }
+    .prose-lite a:hover { color: #0d5f59; }
+    .msg-user .prose-lite code { background: rgba(255, 255, 255, 0.18); }
+    .msg-user .prose-lite a { color: #d6f5f1; }
+  </style>
+</head>
+<body class="font-sans antialiased overflow-hidden">
+  <div class="flex flex-col h-screen">
+    <!-- Top Header -->
+    <header class="shrink-0 bg-surface border-b border-line px-4 sm:px-6 h-14 flex items-center justify-between gap-3 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-accent text-white flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v3m0 12v3M3 12h3m12 0h3" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-[15px] font-semibold tracking-tight text-ink truncate">Universal Automation Agent</h1>
+        </div>
+        <span id="mode-badge" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-subtle text-ink border border-line whitespace-nowrap">
+          Interview Mode
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="btn-key-status"
+          type="button"
+          class="inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-lg border border-line bg-canvas hover:bg-subtle transition-colors whitespace-nowrap"
+          aria-label="Open Setup Guide to configure API key"
+        >
+          <span id="key-dot" class="w-2 h-2 rounded-full bg-warn"></span>
+          <span id="key-status-label">Add API Key</span>
+        </button>
+
+        <button
+          id="btn-open-guide"
+          type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-line bg-surface hover:bg-subtle transition-colors whitespace-nowrap"
+        >
+          <svg class="w-3.5 h-3.5 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
+          <span class="hidden sm:inline">Setup Guide</span>
+        </button>
+
+        <button
+          id="btn-toggle-logs"
+          type="button"
+          class="lg:hidden inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-line bg-surface hover:bg-subtle transition-colors whitespace-nowrap"
+          aria-expanded="false"
+        >
+          <span>Activity</span>
+        </button>
+
+        <button
+          id="btn-reset-session"
+          type="button"
+          title="End session and wipe keys from memory"
+          class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg text-muted hover:text-danger hover:bg-danger-soft transition-colors whitespace-nowrap"
+        >
+          <span class="hidden md:inline">New Session</span>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-h-0 flex overflow-hidden">
+      <!-- Left: Chat + Contract -->
+      <section class="flex-1 min-w-0 flex flex-col bg-canvas">
+        <!-- Mobile Mode Banner -->
+        <div class="sm:hidden px-4 py-2 border-b border-line bg-surface flex items-center justify-between text-xs">
+          <span class="text-muted">Mode:</span>
+          <span id="mode-badge-mobile" class="font-medium text-ink">Interview Mode</span>
+        </div>
+
+        <!-- Inline Key Setup Banner (shown when no API key is configured) -->
+        <div id="missing-key-banner" class="hidden shrink-0 mx-4 sm:mx-6 mt-4 px-4 py-3 rounded-xl bg-warn-soft border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs sm:text-sm text-ink">
+            <span class="font-semibold">Step 1:</span> Connect a free <span class="font-medium">Gemini</span> (no card required) or <span class="font-medium">Groq</span> API key to start.
+          </div>
+          <button
+            id="btn-banner-setup"
+            type="button"
+            class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors whitespace-nowrap"
+          >
+            Open Setup Guide
+          </button>
+        </div>
+
+        <!-- Messages Scroll Area -->
+        <div id="chat-scroll" class="flex-1 min-h-0 overflow-y-auto scroll-clean px-4 sm:px-6 py-6">
+          <div class="max-w-3xl mx-auto space-y-4">
+            <!-- Empty Welcome State -->
+            <div id="welcome-state" class="py-8 sm:py-12">
+              <p class="text-xs font-semibold uppercase tracking-wider text-accent-ink mb-2">Plain-English Automation</p>
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-ink mb-2">What would you like to automate?</h2>
+              <p class="text-sm sm:text-[15px] text-muted max-w-xl leading-relaxed mb-7">
+                Describe your goal in your own words. I will ask a couple of quick questions, draft a plain-English plan for you to approve, guide you through any setup, and run it live while showing every step.
+              </p>
+
+              <div class="grid sm:grid-cols-3 gap-3">
+                <button type="button" data-prompt="Fetch https://example.com and save a clean summary as summary.md." class="starter-btn text-left p-4 rounded-xl bg-surface border border-line hover:border-accent transition-all group">
+                  <div class="text-sm font-semibold text-ink group-hover:text-accent transition-colors mb-1">Summarize a webpage</div>
+                  <p class="text-xs text-muted leading-relaxed">Fetch a public URL and save a tidy Markdown summary.</p>
+                </button>
+                <button type="button" data-prompt="Parse this CSV data and save a formatted report: name,score\nAlice,94\nBob,87\nPriya,98" class="starter-btn text-left p-4 rounded-xl bg-surface border border-line hover:border-accent transition-all group">
+                  <div class="text-sm font-semibold text-ink group-hover:text-accent transition-colors mb-1">Parse CSV into a report</div>
+                  <p class="text-xs text-muted leading-relaxed">Turn raw CSV or JSON text into structured output.</p>
+                </button>
+                <button type="button" data-prompt="Fetch https://example.com and send a short summary to my Discord webhook." class="starter-btn text-left p-4 rounded-xl bg-surface border border-line hover:border-accent transition-all group">
+                  <div class="text-sm font-semibold text-ink group-hover:text-accent transition-colors mb-1">Post to a webhook</div>
+                  <p class="text-xs text-muted leading-relaxed">Send a formatted message to Discord, Slack, or Zapier.</p>
+                </button>
+              </div>
+            </div>
+
+            <!-- Message List -->
+            <div id="message-list" class="space-y-4"></div>
+
+            <!-- Active Contract Confirmation Card (Planner Mode) -->
+            <div id="contract-card" class="hidden msg-enter rounded-2xl bg-surface border border-line shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-line bg-subtle/60 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-accent-ink mb-1">Execution Contract — Please Review</div>
+                  <h3 id="contract-title" class="text-base font-semibold text-ink"></h3>
+                  <p id="contract-goal" class="text-sm text-muted mt-0.5 leading-relaxed"></p>
+                </div>
+                <span id="contract-status-chip" class="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-warn-soft text-warn whitespace-nowrap">
+                  Awaiting confirmation
+                </span>
+              </div>
+
+              <div class="px-5 py-4 space-y-4">
+                <div>
+                  <h4 class="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Planned Steps</h4>
+                  <ol id="contract-steps" class="space-y-2"></ol>
+                </div>
+
+                <div class="grid sm:grid-cols-2 gap-4 pt-1">
+                  <div id="contract-inputs-wrap" class="hidden">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">Inputs</h4>
+                    <ul id="contract-inputs" class="text-xs text-ink space-y-1 list-disc list-inside"></ul>
+                  </div>
+                  <div id="contract-outputs-wrap" class="hidden">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">Outputs</h4>
+                    <ul id="contract-outputs" class="text-xs text-ink space-y-1 list-disc list-inside"></ul>
+                  </div>
+                </div>
+
+                <div id="contract-creds-wrap" class="hidden pt-2 border-t border-line">
+                  <h4 class="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Required Before Running</h4>
+                  <div id="contract-creds" class="space-y-2"></div>
+                </div>
+
+                <div id="contract-safety-wrap" class="hidden pt-2 border-t border-line">
+                  <h4 class="text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">Safety Notes</h4>
+                  <ul id="contract-safety" class="text-xs text-muted space-y-1 list-disc list-inside"></ul>
+                </div>
+              </div>
+
+              <div class="px-5 py-3.5 bg-subtle/40 border-t border-line flex flex-wrap items-center justify-between gap-2.5">
+                <p id="contract-hint" class="text-xs text-muted">Nothing runs until you approve this plan.</p>
+                <div class="flex items-center gap-2">
+                  <button
+                    id="btn-contract-edit"
+                    type="button"
+                    class="text-xs font-medium px-3.5 py-2 rounded-lg border border-line bg-surface text-ink hover:bg-subtle transition-colors"
+                  >
+                    Request Changes
+                  </button>
+                  <button
+                    id="btn-contract-confirm"
+                    type="button"
+                    class="inline-flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span id="contract-confirm-label">Confirm &amp; Run</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Working Indicator -->
+            <div id="busy-indicator" class="hidden items-center gap-2.5 text-xs text-muted px-1 py-1">
+              <span class="spinner text-accent"></span>
+              <span id="busy-text">Working…</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat Composer -->
+        <div class="shrink-0 border-t border-line bg-surface px-4 sm:px-6 py-3.5">
+          <form id="chat-form" class="max-w-3xl mx-auto">
+            <div id="toast-area" class="hidden mb-2 text-xs px-3 py-2 rounded-lg"></div>
+            <div class="flex items-end gap-2.5 bg-canvas border border-line rounded-xl px-3 py-2 focus-within:border-accent focus-within:bg-surface transition-colors">
+              <textarea
+                id="chat-input"
+                rows="1"
+                maxlength="4000"
+                placeholder="Describe what you want to automate…"
+                class="flex-1 bg-transparent text-sm text-ink placeholder:text-muted/80 resize-none focus:outline-none max-h-36 py-1 leading-relaxed"
+              ></textarea>
+              <button
+                id="btn-send"
+                type="submit"
+                class="shrink-0 inline-flex items-center justify-center h-9 px-4 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Send
+              </button>
+            </div>
+            <div class="flex items-center justify-between mt-1.5 px-1 text-[11px] text-muted">
+              <span>Enter to send · Shift+Enter for new line</span>
+              <span>Never paste API keys into chat</span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Right: Glass-Box Transparency Log Panel (Executor Mode) -->
+      <aside
+        id="log-panel"
+        aria-label="Live Glass-Box Transparency log panel"
+        class="hidden lg:flex flex-col w-full lg:w-[360px] xl:w-[400px] shrink-0 bg-surface border-l border-line z-10 fixed inset-y-14 right-0 lg:static lg:inset-auto"
+      >
+        <div class="shrink-0 px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink">Glass-Box Activity</h2>
+            <p class="text-[11px] text-muted">Live steps and tool logs</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="sse-badge" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-subtle text-muted">
+              <span id="sse-dot" class="w-1.5 h-1.5 rounded-full bg-muted"></span>
+              <span id="sse-label">Connecting</span>
+            </span>
+            <button id="btn-clear-logs" type="button" class="text-[11px] font-medium text-muted hover:text-ink px-2 py-1 rounded hover:bg-subtle transition-colors">
+              Clear
+            </button>
+            <button id="btn-close-logs" type="button" class="lg:hidden text-muted hover:text-ink p-1 rounded hover:bg-subtle" aria-label="Close Activity Panel">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Step Tracker -->
+        <div id="steps-section" class="hidden shrink-0 px-4 py-3 border-b border-line bg-canvas/70">
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted mb-2">Current Steps</h3>
+          <ul id="steps-list" class="space-y-1.5 text-xs"></ul>
+        </div>
+
+        <!-- Live Event Log Stream -->
+        <div id="log-scroll" class="flex-1 min-h-0 overflow-y-auto scroll-clean px-3.5 py-3 space-y-2 font-mono text-[11.5px]">
+          <div id="log-empty" class="font-sans text-xs text-muted py-6 text-center px-4">
+            Every mode switch, API verification, tool call, and status update streams here in real time.
+          </div>
+          <div id="log-list" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Security Footnote -->
+        <div class="shrink-0 px-4 py-2.5 border-t border-line bg-canvas/60 text-[11px] text-muted flex items-center gap-2">
+          <svg class="w-3.5 h-3.5 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span>Keys stay in session memory only and are redacted from logs.</span>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Slide-out Setup Guide Side Panel (Guide Mode) -->
+  <div id="guide-backdrop" class="drawer-backdrop fixed inset-0 bg-black/25 z-40" aria-hidden="true"></div>
+  <aside
+    id="guide-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="guide-drawer-title"
+    class="drawer-panel fixed inset-y-0 right-0 w-full max-w-md bg-surface border-l border-line shadow-xl z-50 flex flex-col"
+  >
+    <div class="shrink-0 px-5 py-4 border-b border-line flex items-center justify-between gap-3">
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-accent-ink">Zero-Tab-Switching Setup</div>
+        <h2 id="guide-drawer-title" class="text-base font-semibold text-ink">Setup Guide</h2>
+      </div>
+      <button id="btn-close-guide" type="button" class="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-subtle transition-colors" aria-label="Close Setup Guide">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex-1 min-h-0 overflow-y-auto scroll-clean px-5 py-4 space-y-5">
+      <!-- Guide Selector -->
+      <div>
+        <label for="guide-select" class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">Choose a guide</label>
+        <select
+          id="guide-select"
+          class="w-full text-sm bg-canvas border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:border-accent"
+        ></select>
+      </div>
+
+      <!-- Missing Items Alert (when opened from Guide Mode) -->
+      <div id="guide-missing-banner" class="hidden rounded-xl bg-warn-soft border border-amber-200 px-3.5 py-2.5 text-xs text-ink"></div>
+
+      <!-- Step-by-step Guide Card -->
+      <div id="guide-content" class="rounded-xl bg-canvas border border-line p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <h3 id="guide-title" class="text-sm font-semibold text-ink">Loading guides…</h3>
+          <span id="guide-time" class="hidden shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface border border-line text-muted whitespace-nowrap"></span>
+        </div>
+        <p id="guide-note" class="hidden text-xs text-muted leading-relaxed"></p>
+        <a
+          id="guide-url"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hidden inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:text-accent-hover underline underline-offset-2"
+        >
+          <span>Open official setup page</span>
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+        </a>
+        <ol id="guide-steps" class="space-y-2 text-xs text-ink leading-relaxed pt-1"></ol>
+        <p id="guide-security-tip" class="hidden text-[11px] text-muted border-t border-line pt-2.5 leading-relaxed"></p>
+      </div>
+
+      <!-- Live API Key Form -->
+      <form id="api-key-form" class="rounded-xl bg-surface border border-line p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-ink">Test &amp; Verify LLM API Key</h3>
+          <span id="verified-chip" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-accent-soft text-accent-ink">Verified</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-provider="gemini" class="provider-btn text-xs font-medium py-2 rounded-lg border border-line bg-canvas text-ink transition-colors">
+            Gemini (Free)
+          </button>
+          <button type="button" data-provider="groq" class="provider-btn text-xs font-medium py-2 rounded-lg border border-line bg-canvas text-ink transition-colors">
+            Groq (Free)
+          </button>
+        </div>
+
+        <div>
+          <label for="api-key-input" class="block text-xs font-medium text-muted mb-1">API Key</label>
+          <div class="flex gap-1.5">
+            <input
+              id="api-key-input"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="AIza..."
+              class="flex-1 min-w-0 text-xs font-mono bg-canvas border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:border-accent"
+            />
+            <button type="button" id="btn-toggle-key-vis" class="text-[11px] font-medium px-2.5 rounded-lg border border-line bg-canvas text-muted hover:text-ink transition-colors">
+              Show
+            </button>
+          </div>
+        </div>
+
+        <div id="api-key-feedback" class="hidden text-xs px-3 py-2 rounded-lg"></div>
+
+        <button
+          id="btn-verify-key"
+          type="submit"
+          class="w-full inline-flex items-center justify-center gap-2 text-xs font-semibold py-2.5 rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors disabled:opacity-50"
+        >
+          <span id="verify-key-label">Test &amp; Verify Key</span>
+        </button>
+      </form>
+
+      <!-- Save Credential Form (Webhook URLs, etc.) -->
+      <form id="credential-form" class="rounded-xl bg-surface border border-line p-4 space-y-3">
+        <h3 class="text-sm font-semibold text-ink">Save Automation Credential</h3>
+        <p class="text-[11px] text-muted leading-relaxed">
+          For webhook URLs or other secrets requested by a plan. Stored only in memory for this session.
+        </p>
+
+        <div>
+          <label for="cred-key-input" class="block text-xs font-medium text-muted mb-1">Credential Name</label>
+          <input
+            id="cred-key-input"
+            type="text"
+            autocomplete="off"
+            value="webhook_url"
+            placeholder="webhook_url"
+            class="w-full text-xs font-mono bg-canvas border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label for="cred-value-input" class="block text-xs font-medium text-muted mb-1">Secret Value / URL</label>
+          <div class="flex gap-1.5">
+            <input
+              id="cred-value-input"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://discord.com/api/webhooks/..."
+              class="flex-1 min-w-0 text-xs font-mono bg-canvas border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:border-accent"
+            />
+            <button type="button" id="btn-toggle-cred-vis" class="text-[11px] font-medium px-2.5 rounded-lg border border-line bg-canvas text-muted hover:text-ink transition-colors">
+              Show
+            </button>
+          </div>
+        </div>
+
+        <div id="cred-feedback" class="hidden text-xs px-3 py-2 rounded-lg"></div>
+
+        <button
+          id="btn-save-cred"
+          type="submit"
+          class="w-full inline-flex items-center justify-center gap-2 text-xs font-semibold py-2.5 rounded-lg border border-line bg-subtle text-ink hover:bg-line/70 transition-colors disabled:opacity-50"
+        >
+          <span>Save Credential</span>
+        </button>
+
+        <div id="saved-creds-wrap" class="hidden pt-2 border-t border-line">
+          <div class="text-[11px] font-medium text-muted mb-1.5">Saved in this session</div>
+          <div id="saved-creds-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </form>
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const MODE_LABELS = {
+        interviewer: 'Interview Mode',
+        planner: 'Plan Review',
+        guide: 'Setup Guide',
+        executor: 'Running Live',
+      };
+
+      const state = {
+        mode: 'interviewer',
+        provider: 'gemini',
+        has_api_key: false,
+        key_verified: false,
+        credential_keys: [],
+        contract: null,
+        busy: false,
+        guides: {},
+        selectedProvider: 'gemini',
+        selectedGuideId: 'gemini',
+        missingCreds: [],
+        steps: new Map(),
+        eventSource: null,
+        seenEventIds: new Set(),
+      };
+
+      // DOM helpers
+      const $ = (id) => document.getElementById(id);
+
+      const el = {
+        modeBadge: $('mode-badge'),
+        modeBadgeMobile: $('mode-badge-mobile'),
+        btnKeyStatus: $('btn-key-status'),
+        keyDot: $('key-dot'),
+        keyStatusLabel: $('key-status-label'),
+        btnOpenGuide: $('btn-open-guide'),
+        btnToggleLogs: $('btn-toggle-logs'),
+        btnCloseLogs: $('btn-close-logs'),
+        btnClearLogs: $('btn-clear-logs'),
+        btnResetSession: $('btn-reset-session'),
+        missingKeyBanner: $('missing-key-banner'),
+        btnBannerSetup: $('btn-banner-setup'),
+        chatScroll: $('chat-scroll'),
+        welcomeState: $('welcome-state'),
+        messageList: $('message-list'),
+        contractCard: $('contract-card'),
+        contractTitle: $('contract-title'),
+        contractGoal: $('contract-goal'),
+        contractStatusChip: $('contract-status-chip'),
+        contractSteps: $('contract-steps'),
+        contractInputsWrap: $('contract-inputs-wrap'),
+        contractInputs: $('contract-inputs'),
+        contractOutputsWrap: $('contract-outputs-wrap'),
+        contractOutputs: $('contract-outputs'),
+        contractCredsWrap: $('contract-creds-wrap'),
+        contractCreds: $('contract-creds'),
+        contractSafetyWrap: $('contract-safety-wrap'),
+        contractSafety: $('contract-safety'),
+        contractHint: $('contract-hint'),
+        btnContractEdit: $('btn-contract-edit'),
+        btnContractConfirm: $('btn-contract-confirm'),
+        contractConfirmLabel: $('contract-confirm-label'),
+        busyIndicator: $('busy-indicator'),
+        busyText: $('busy-text'),
+        chatForm: $('chat-form'),
+        chatInput: $('chat-input'),
+        btnSend: $('btn-send'),
+        toastArea: $('toast-area'),
+        logPanel: $('log-panel'),
+        sseBadge: $('sse-badge'),
+        sseDot: $('sse-dot'),
+        sseLabel: $('sse-label'),
+        stepsSection: $('steps-section'),
+        stepsList: $('steps-list'),
+        logScroll: $('log-scroll'),
+        logEmpty: $('log-empty'),
+        logList: $('log-list'),
+        guideBackdrop: $('guide-backdrop'),
+        guideDrawer: $('guide-drawer'),
+        btnCloseGuide: $('btn-close-guide'),
+        guideSelect: $('guide-select'),
+        guideMissingBanner: $('guide-missing-banner'),
+        guideTitle: $('guide-title'),
+        guideTime: $('guide-time'),
+        guideNote: $('guide-note'),
+        guideUrl: $('guide-url'),
+        guideSteps: $('guide-steps'),
+        guideSecurityTip: $('guide-security-tip'),
+        apiKeyForm: $('api-key-form'),
+        verifiedChip: $('verified-chip'),
+        apiKeyInput: $('api-key-input'),
+        btnToggleKeyVis: $('btn-toggle-key-vis'),
+        apiKeyFeedback: $('api-key-feedback'),
+        btnVerifyKey: $('btn-verify-key'),
+        verifyKeyLabel: $('verify-key-label'),
+        credForm: $('credential-form'),
+        credKeyInput: $('cred-key-input'),
+        credValueInput: $('cred-value-input'),
+        btnToggleCredVis: $('btn-toggle-cred-vis'),
+        credFeedback: $('cred-feedback'),
+        btnSaveCred: $('btn-save-cred'),
+        savedCredsWrap: $('saved-creds-wrap'),
+        savedCredsList: $('saved-creds-list'),
+      };
+
+      // --------------------------------------------------------------------- //
+      // Safe rendering utilities (XSS-safe DOM building)
+      // --------------------------------------------------------------------- //
+      function safeUrl(raw) {
+        if (typeof raw !== 'string') return null;
+        try {
+          const parsed = new URL(raw);
+          if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+        } catch (_) {}
+        return null;
+      }
+
+      function appendInlineFormatted(parent, text) {
+        const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)<>]+)/g;
+        let lastIndex = 0;
+        let match;
+        while ((match = tokenRe.exec(text)) !== null) {
+          if (match.index > lastIndex) {
+            parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+          }
+          const token = match[0];
+          if (token.startsWith('**') && token.endsWith('**')) {
+            const strong = document.createElement('strong');
+            strong.className = 'font-semibold';
+            strong.textContent = token.slice(2, -2);
+            parent.appendChild(strong);
+          } else if (token.startsWith('`') && token.endsWith('`')) {
+            const code = document.createElement('code');
+            code.textContent = token.slice(1, -1);
+            parent.appendChild(code);
+          } else {
+            const href = safeUrl(token.replace(/[.,;:!?]+$/, ''));
+            const trail = token.slice((href || token).length);
+            if (href) {
+              const a = document.createElement('a');
+              a.href = href;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              a.textContent = href;
+              parent.appendChild(a);
+              if (trail) parent.appendChild(document.createTextNode(trail));
+            } else {
+              parent.appendChild(document.createTextNode(token));
+            }
+          }
+          lastIndex = match.index + token.length;
+        }
+        if (lastIndex < text.length) {
+          parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+        }
+      }
+
+      function renderMarkdownLite(container, rawText) {
+        container.innerHTML = '';
+        container.classList.add('prose-lite');
+        const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+        let listEl = null;
+        let listType = null;
+
+        const flushList = () => {
+          if (listEl) {
+            container.appendChild(listEl);
+            listEl = null;
+            listType = null;
+          }
+        };
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          const bulletMatch = trimmed.match(/^[-*]\s+(.*)$/);
+          const numMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+
+          if (bulletMatch) {
+            if (listType !== 'ul') {
+              flushList();
+              listEl = document.createElement('ul');
+              listType = 'ul';
+            }
+            const li = document.createElement('li');
+            appendInlineFormatted(li, bulletMatch[1]);
+            listEl.appendChild(li);
+          } else if (numMatch) {
+            if (listType !== 'ol') {
+              flushList();
+              listEl = document.createElement('ol');
+              listType = 'ol';
+            }
+            const li = document.createElement('li');
+            appendInlineFormatted(li, numMatch[1]);
+            listEl.appendChild(li);
+          } else {
+            flushList();
+            if (trimmed) {
+              const p = document.createElement('p');
+              appendInlineFormatted(p, trimmed);
+              container.appendChild(p);
+            }
+          }
+        }
+        flushList();
+      }
+
+      function showBannerMsg(target, message, kind = 'info') {
+        target.textContent = message;
+        target.className = 'text-xs px-3 py-2 rounded-lg border';
+        if (kind === 'error') {
+          target.classList.add('bg-danger-soft', 'text-danger', 'border-red-200');
+        } else if (kind === 'success') {
+          target.classList.add('bg-accent-soft', 'text-accent-ink', 'border-teal-200');
+        } else if (kind === 'warn') {
+          target.classList.add('bg-warn-soft', 'text-warn', 'border-amber-200');
+        } else {
+          target.classList.add('bg-subtle', 'text-ink', 'border-line');
+        }
+        target.classList.remove('hidden');
+      }
+
+      function hideBanner(target) {
+        target.classList.add('hidden');
+      }
+
+      function scrollChatBottom() {
+        el.chatScroll.scrollTop = el.chatScroll.scrollHeight;
+      }
+
+      function scrollLogsBottom() {
+        el.logScroll.scrollTop = el.logScroll.scrollHeight;
+      }
+
+      function formatTime(date = new Date()) {
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      // --------------------------------------------------------------------- //
+      // UI rendering
+      // --------------------------------------------------------------------- //
+      function applySessionState(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.mode) state.mode = data.mode;
+        if (data.provider) {
+          state.provider = data.provider;
+          state.selectedProvider = data.provider;
+        }
+        if (typeof data.has_api_key === 'boolean') state.has_api_key = data.has_api_key;
+        if (typeof data.key_verified === 'boolean') state.key_verified = data.key_verified;
+        if (Array.isArray(data.credential_keys)) state.credential_keys = data.credential_keys;
+        if ('contract' in data) state.contract = data.contract;
+        if (typeof data.busy === 'boolean') state.busy = data.busy;
+        renderChrome();
+        renderContract();
+        renderProviderButtons();
+        renderSavedCreds();
+      }
+
+      function renderChrome() {
+        const modeText = MODE_LABELS[state.mode] || state.mode;
+        el.modeBadge.textContent = modeText;
+        el.modeBadgeMobile.textContent = modeText;
+
+        el.modeBadge.className =
+          'hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border whitespace-nowrap';
+        if (state.mode === 'executor') {
+          el.modeBadge.classList.add('bg-accent-soft', 'text-accent-ink', 'border-teal-200');
+        } else if (state.mode === 'planner') {
+          el.modeBadge.classList.add('bg-warn-soft', 'text-warn', 'border-amber-200');
+        } else if (state.mode === 'guide') {
+          el.modeBadge.classList.add('bg-subtle', 'text-ink', 'border-line');
+        } else {
+          el.modeBadge.classList.add('bg-subtle', 'text-ink', 'border-line');
+        }
+
+        const ready = state.has_api_key && state.key_verified;
+        if (ready) {
+          el.keyDot.className = 'w-2 h-2 rounded-full bg-accent';
+          const name = state.provider === 'groq' ? 'Groq' : 'Gemini';
+          el.keyStatusLabel.textContent = `${name} Ready`;
+          el.verifiedChip.classList.remove('hidden');
+          el.missingKeyBanner.classList.add('hidden');
+        } else {
+          el.keyDot.className = 'w-2 h-2 rounded-full bg-warn';
+          el.keyStatusLabel.textContent = 'Add API Key';
+          el.verifiedChip.classList.add('hidden');
+          el.missingKeyBanner.classList.remove('hidden');
+        }
+
+        el.btnSend.disabled = state.busy;
+        el.chatInput.disabled = state.busy;
+        el.btnContractConfirm.disabled = state.busy;
+
+        if (state.busy) {
+          el.busyIndicator.classList.remove('hidden');
+          el.busyIndicator.classList.add('flex');
+          el.busyText.textContent = state.mode === 'executor' ? 'Running automation steps…' : 'Thinking…';
+        } else {
+          el.busyIndicator.classList.add('hidden');
+          el.busyIndicator.classList.remove('flex');
+        }
+      }
+
+      function addMessage(role, content) {
+        el.welcomeState.classList.add('hidden');
+        const row = document.createElement('div');
+        row.className = 'flex msg-enter ' + (role === 'user' ? 'justify-end' : 'justify-start');
+
+        const bubble = document.createElement('div');
+        if (role === 'user') {
+          bubble.className =
+            'msg-user max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm leading-relaxed bg-ink text-white';
+        } else {
+          bubble.className =
+            'max-w-[90%] rounded-2xl rounded-bl-md px-4 py-3 text-sm leading-relaxed bg-surface text-ink border border-line shadow-sm';
+        }
+        renderMarkdownLite(bubble, content);
+        row.appendChild(bubble);
+        el.messageList.appendChild(row);
+        scrollChatBottom();
+      }
+
+      function renderContract() {
+        const c = state.contract;
+        if (!c || typeof c !== 'object') {
+          el.contractCard.classList.add('hidden');
+          return;
+        }
+        el.welcomeState.classList.add('hidden');
+        el.contractCard.classList.remove('hidden');
+        el.contractTitle.textContent = c.title || 'Automation Plan';
+        el.contractGoal.textContent = c.goal || '';
+
+        const missing = (c.required_credentials || []).filter(
+          (item) => item && !item.optional && !state.credential_keys.includes(item.key)
+        );
+
+        el.contractStatusChip.className =
+          'shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full whitespace-nowrap';
+        if (c.confirmed && state.busy) {
+          el.contractStatusChip.textContent = 'Running';
+          el.contractStatusChip.classList.add('bg-accent-soft', 'text-accent-ink');
+        } else if (missing.length > 0) {
+          el.contractStatusChip.textContent = 'Setup needed';
+          el.contractStatusChip.classList.add('bg-warn-soft', 'text-warn');
+        } else {
+          el.contractStatusChip.textContent = 'Ready to confirm';
+          el.contractStatusChip.classList.add('bg-accent-soft', 'text-accent-ink');
+        }
+
+        el.contractSteps.innerHTML = '';
+        (c.steps || []).forEach((step, i) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2.5 text-xs sm:text-[13px]';
+          const num = document.createElement('span');
+          num.className =
+            'shrink-0 w-5 h-5 rounded-full bg-subtle border border-line text-[11px] font-semibold text-ink flex items-center justify-center mt-0.5 tabular-nums';
+          num.textContent = String(step.number || i + 1);
+          const body = document.createElement('div');
+          body.className = 'min-w-0 flex-1';
+          const action = document.createElement('span');
+          action.className = 'text-ink font-medium';
+          action.textContent = step.action || '';
+          body.appendChild(action);
+          if (step.tool) {
+            const tag = document.createElement('code');
+            tag.className = 'ml-1.5 font-mono text-[11px] px-1.5 py-0.5 rounded bg-subtle text-muted';
+            tag.textContent = step.tool;
+            body.appendChild(tag);
+          }
+          if (step.details) {
+            const details = document.createElement('p');
+            details.className = 'text-[11.5px] text-muted mt-0.5';
+            details.textContent = step.details;
+            body.appendChild(details);
+          }
+          li.appendChild(num);
+          li.appendChild(body);
+          el.contractSteps.appendChild(li);
+        });
+
+        const fillList = (wrap, list, items) => {
+          list.innerHTML = '';
+          if (Array.isArray(items) && items.length) {
+            wrap.classList.remove('hidden');
+            items.forEach((item) => {
+              const li = document.createElement('li');
+              li.textContent = String(item);
+              list.appendChild(li);
+            });
+          } else {
+            wrap.classList.add('hidden');
+          }
+        };
+
+        fillList(el.contractInputsWrap, el.contractInputs, c.inputs);
+        fillList(el.contractOutputsWrap, el.contractOutputs, c.outputs);
+        fillList(el.contractSafetyWrap, el.contractSafety, c.safety_notes);
+
+        el.contractCreds.innerHTML = '';
+        if (Array.isArray(c.required_credentials) && c.required_credentials.length) {
+          el.contractCredsWrap.classList.remove('hidden');
+          c.required_credentials.forEach((cred) => {
+            const saved = state.credential_keys.includes(cred.key);
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-canvas border border-line text-xs';
+            const left = document.createElement('div');
+            left.className = 'min-w-0';
+            const name = document.createElement('span');
+            name.className = 'font-medium text-ink';
+            name.textContent = cred.label || cred.key;
+            left.appendChild(name);
+            const keySpan = document.createElement('code');
+            keySpan.className = 'ml-1.5 font-mono text-[11px] text-muted';
+            keySpan.textContent = cred.key;
+            left.appendChild(keySpan);
+            row.appendChild(left);
+
+            if (saved) {
+              const badge = document.createElement('span');
+              badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-accent-soft text-accent-ink whitespace-nowrap';
+              badge.textContent = 'Saved';
+              row.appendChild(badge);
+            } else {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-accent text-white hover:bg-accent-hover transition-colors whitespace-nowrap';
+              btn.textContent = 'Set up';
+              btn.addEventListener('click', () => {
+                el.credKeyInput.value = cred.key;
+                openGuideDrawer(cred.guide_id || cred.key, [cred]);
+              });
+              row.appendChild(btn);
+            }
+            el.contractCreds.appendChild(row);
+          });
+        } else {
+          el.contractCredsWrap.classList.add('hidden');
+        }
+
+        if (missing.length > 0) {
+          el.contractConfirmLabel.textContent = 'Complete Setup First';
+          el.contractHint.textContent = `Missing: ${missing.map((m) => m.label || m.key).join(', ')}.`;
+        } else {
+          el.contractConfirmLabel.textContent = 'Confirm & Run';
+          el.contractHint.textContent = 'Nothing runs until you approve this plan.';
+        }
+        scrollChatBottom();
+      }
+
+      // --------------------------------------------------------------------- //
+      // Glass-Box Transparency Logs & Steps
+      // --------------------------------------------------------------------- //
+      function renderSteps() {
+        if (state.steps.size === 0) {
+          el.stepsSection.classList.add('hidden');
+          return;
+        }
+        el.stepsSection.classList.remove('hidden');
+        el.stepsList.innerHTML = '';
+        const sorted = Array.from(state.steps.values()).sort((a, b) => a.number - b.number);
+        sorted.forEach((step) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center gap-2';
+          const icon = document.createElement('span');
+          icon.className = 'shrink-0 w-4 h-4 flex items-center justify-center';
+          if (step.status === 'running') {
+            const sp = document.createElement('span');
+            sp.className = 'spinner text-accent';
+            icon.appendChild(sp);
+          } else if (step.status === 'done') {
+            icon.className += ' rounded-full bg-accent-soft text-accent-ink text-[10px] font-bold';
+            icon.textContent = '✓';
+          } else {
+            icon.className += ' rounded-full bg-danger-soft text-danger text-[10px] font-bold';
+            icon.textContent = '!';
+          }
+          const label = document.createElement('span');
+          label.className = step.status === 'error' ? 'text-danger font-medium' : 'text-ink';
+          label.textContent = `${step.number}. ${step.label}`;
+          li.appendChild(icon);
+          li.appendChild(label);
+          el.stepsList.appendChild(li);
+        });
+      }
+
+      function addLogEntry(level, text, extraBadge = null) {
+        el.logEmpty.classList.add('hidden');
+        const row = document.createElement('div');
+        row.className = 'px-2.5 py-1.5 rounded-lg border leading-relaxed break-words msg-enter';
+        const badge = document.createElement('span');
+        badge.className = 'inline-block font-sans text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded mr-1.5';
+
+        if (level === 'error') {
+          row.classList.add('bg-danger-soft', 'border-red-200', 'text-danger');
+          badge.classList.add('bg-red-100', 'text-danger');
+          badge.textContent = extraBadge || 'ERR';
+        } else if (level === 'warning') {
+          row.classList.add('bg-warn-soft', 'border-amber-200', 'text-warn');
+          badge.classList.add('bg-amber-100', 'text-warn');
+          badge.textContent = extraBadge || 'WARN';
+        } else if (level === 'tool') {
+          row.classList.add('bg-accent-soft/70', 'border-teal-200', 'text-ink');
+          badge.classList.add('bg-teal-100', 'text-accent-ink');
+          badge.textContent = extraBadge || 'TOOL';
+        } else {
+          row.classList.add('bg-canvas', 'border-line', 'text-ink');
+          badge.classList.add('bg-subtle', 'text-muted');
+          badge.textContent = extraBadge || 'INFO';
+        }
+
+        const time = document.createElement('span');
+        time.className = 'text-[10px] text-muted mr-1.5 tabular-nums';
+        time.textContent = formatTime();
+
+        const body = document.createElement('span');
+        body.textContent = String(text || '');
+
+        row.appendChild(time);
+        row.appendChild(badge);
+        row.appendChild(body);
+        el.logList.appendChild(row);
+        scrollLogsBottom();
+      }
+
+      function setSseStatus(status) {
+        if (status === 'open') {
+          el.sseDot.className = 'w-1.5 h-1.5 rounded-full bg-accent';
+          el.sseLabel.textContent = 'Live';
+          el.sseBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-accent-soft text-accent-ink';
+        } else if (status === 'reconnecting') {
+          el.sseDot.className = 'w-1.5 h-1.5 rounded-full bg-warn';
+          el.sseLabel.textContent = 'Reconnecting';
+          el.sseBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-warn-soft text-warn';
+        } else {
+          el.sseDot.className = 'w-1.5 h-1.5 rounded-full bg-muted';
+          el.sseLabel.textContent = 'Offline';
+          el.sseBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-subtle text-muted';
+        }
+      }
+
+      // --------------------------------------------------------------------- //
+      // Guide Mode Drawer
+      // --------------------------------------------------------------------- //
+      function populateGuideSelect() {
+        const ids = Object.keys(state.guides);
+        el.guideSelect.innerHTML = '';
+        ids.forEach((id) => {
+          const g = state.guides[id];
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = g.title || id;
+          el.guideSelect.appendChild(opt);
+        });
+        if (ids.length && !state.guides[state.selectedGuideId]) {
+          state.selectedGuideId = ids[0];
+        }
+        el.guideSelect.value = state.selectedGuideId;
+        renderGuideCard();
+      }
+
+      function renderGuideCard() {
+        const g = state.guides[state.selectedGuideId];
+        if (!g) {
+          el.guideTitle.textContent = 'No guides available yet.';
+          el.guideSteps.innerHTML = '';
+          el.guideNote.classList.add('hidden');
+          el.guideUrl.classList.add('hidden');
+          el.guideTime.classList.add('hidden');
+          el.guideSecurityTip.classList.add('hidden');
+          return;
+        }
+
+        el.guideTitle.textContent = g.title || g.id;
+        if (g.estimated_time) {
+          el.guideTime.textContent = g.estimated_time;
+          el.guideTime.classList.remove('hidden');
+        } else {
+          el.guideTime.classList.add('hidden');
+        }
+
+        if (g.note) {
+          el.guideNote.textContent = g.note;
+          el.guideNote.classList.remove('hidden');
+        } else {
+          el.guideNote.classList.add('hidden');
+        }
+
+        const href = safeUrl(g.url);
+        if (href) {
+          el.guideUrl.href = href;
+          el.guideUrl.classList.remove('hidden');
+        } else {
+          el.guideUrl.classList.add('hidden');
+        }
+
+        el.guideSteps.innerHTML = '';
+        (g.steps || []).forEach((step, idx) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2.5';
+          const num = document.createElement('span');
+          num.className =
+            'shrink-0 w-5 h-5 rounded-full bg-surface border border-line text-[11px] font-semibold text-ink flex items-center justify-center mt-0.5 tabular-nums';
+          num.textContent = String(idx + 1);
+          const span = document.createElement('span');
+          span.className = 'flex-1';
+          appendInlineFormatted(span, String(step));
+          li.appendChild(num);
+          li.appendChild(span);
+          el.guideSteps.appendChild(li);
+        });
+
+        if (g.security_tip) {
+          el.guideSecurityTip.textContent = g.security_tip;
+          el.guideSecurityTip.classList.remove('hidden');
+        } else {
+          el.guideSecurityTip.classList.add('hidden');
+        }
+
+        if (g.provider === 'gemini' || g.provider === 'groq') {
+          state.selectedProvider = g.provider;
+          renderProviderButtons();
+          if (g.placeholder) el.apiKeyInput.placeholder = g.placeholder;
+        } else if (g.credential_key && g.credential_key !== 'api_key') {
+          el.credKeyInput.value = g.credential_key;
+          if (g.placeholder) el.credValueInput.placeholder = g.placeholder;
+        }
+
+        if (state.missingCreds.length > 0) {
+          const labels = state.missingCreds.map((m) => m.label || m.key).join(', ');
+          el.guideMissingBanner.textContent = `Still needed before running: ${labels}.`;
+          el.guideMissingBanner.classList.remove('hidden');
+        } else {
+          el.guideMissingBanner.classList.add('hidden');
+        }
+      }
+
+      function renderProviderButtons() {
+        document.querySelectorAll('.provider-btn').forEach((btn) => {
+          const active = btn.dataset.provider === state.selectedProvider;
+          btn.className = 'provider-btn text-xs font-medium py-2 rounded-lg border transition-colors';
+          if (active) {
+            btn.classList.add('bg-accent-soft', 'text-accent-ink', 'border-teal-300', 'font-semibold');
+          } else {
+            btn.classList.add('bg-canvas', 'text-muted', 'border-line', 'hover:text-ink');
+          }
+        });
+        if (state.selectedProvider === 'groq') {
+          el.apiKeyInput.placeholder = 'gsk_...';
+        } else {
+          el.apiKeyInput.placeholder = 'AIza...';
+        }
+      }
+
+      function renderSavedCreds() {
+        el.savedCredsList.innerHTML = '';
+        if (!state.credential_keys.length) {
+          el.savedCredsWrap.classList.add('hidden');
+          return;
+        }
+        el.savedCredsWrap.classList.remove('hidden');
+        state.credential_keys.forEach((key) => {
+          const chip = document.createElement('span');
+          chip.className = 'inline-flex items-center gap-1 font-mono text-[11px] px-2 py-0.5 rounded-full bg-accent-soft text-accent-ink';
+          chip.textContent = `✓ ${key}`;
+          el.savedCredsList.appendChild(chip);
+        });
+      }
+
+      function openGuideDrawer(guideId = null, missing = null) {
+        if (guideId && state.guides[guideId]) {
+          state.selectedGuideId = guideId;
+        }
+        if (Array.isArray(missing)) {
+          state.missingCreds = missing;
+        }
+        el.guideSelect.value = state.selectedGuideId;
+        renderGuideCard();
+        el.guideBackdrop.classList.add('open');
+        el.guideDrawer.classList.add('open');
+      }
+
+      function closeGuideDrawer() {
+        el.guideBackdrop.classList.remove('open');
+        el.guideDrawer.classList.remove('open');
+      }
+
+      // --------------------------------------------------------------------- //
+      // API & SSE wiring
+      // --------------------------------------------------------------------- //
+      async function apiFetch(path, options = {}) {
+        const res = await fetch(path, {
+          credentials: 'same-origin',
+          ...options,
+          headers: {
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...(options.headers || {}),
+          },
+        });
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (_) {}
+        if (!res.ok || data.ok === false) {
+          throw new Error(data.error || `Request failed (HTTP ${res.status}).`);
+        }
+        return data;
+      }
+
+      function connectSSE() {
+        if (state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        }
+        setSseStatus('reconnecting');
+        const es = new EventSource('/api/events');
+        state.eventSource = es;
+
+        const handleOnce = (ev, fn) => {
+          if (ev.lastEventId) {
+            if (state.seenEventIds.has(ev.lastEventId)) return;
+            state.seenEventIds.add(ev.lastEventId);
+          }
+          let payload = {};
+          try {
+            payload = JSON.parse(ev.data);
+          } catch (_) {
+            return;
+          }
+          fn(payload);
+        };
+
+        es.onopen = () => setSseStatus('open');
+        es.onerror = () => {
+          if (es.readyState === EventSource.CLOSED) {
+            setSseStatus('offline');
+          } else {
+            setSseStatus('reconnecting');
+          }
+        };
+
+        es.addEventListener('status', (ev) => {
+          handleOnce(ev, (data) => {
+            applySessionState(data);
+          });
+        });
+
+        es.addEventListener('step', (ev) => {
+          handleOnce(ev, (data) => {
+            const num = Number(data.number) || state.steps.size + 1;
+            if (num === 1 && data.status === 'running') {
+              // Start a fresh step list for each new turn/run.
+              state.steps.clear();
+            }
+            state.steps.set(num, {
+              number: num,
+              label: data.label || `Step ${num}`,
+              status: data.status || 'running',
+            });
+            renderSteps();
+          });
+        });
+
+        es.addEventListener('log', (ev) => {
+          handleOnce(ev, (data) => {
+            addLogEntry(data.level || 'info', data.text || '');
+          });
+        });
+
+        es.addEventListener('tool_result', (ev) => {
+          handleOnce(ev, (data) => {
+            addLogEntry(
+              data.ok ? 'tool' : 'error',
+              `${data.tool}: ${data.summary || (data.ok ? 'ok' : 'failed')}`,
+              data.ok ? 'OK' : 'FAIL'
+            );
+          });
+        });
+
+        es.addEventListener('message', (ev) => {
+          handleOnce(ev, (data) => {
+            addMessage(data.role || 'assistant', data.content || '');
+          });
+        });
+
+        es.addEventListener('contract', (ev) => {
+          handleOnce(ev, (data) => {
+            state.contract = data.contract || null;
+            renderContract();
+          });
+        });
+
+        es.addEventListener('guide', (ev) => {
+          handleOnce(ev, (data) => {
+            const missing = Array.isArray(data.missing) ? data.missing : [];
+            const gid = data.guide_id || state.selectedGuideId;
+            if (gid && !state.guides[gid] && data.title) {
+              state.guides[gid] = {
+                id: gid,
+                title: data.title,
+                url: data.url,
+                note: data.note,
+                steps: data.steps || [],
+              };
+              populateGuideSelect();
+            }
+            openGuideDrawer(gid, missing);
+            addLogEntry('info', `Opened setup guide: ${data.title || gid}`, 'GUIDE');
+          });
+        });
+
+        es.addEventListener('agent_error', (ev) => {
+          handleOnce(ev, (data) => {
+            const msg = data.message || 'The agent hit an unexpected error.';
+            addLogEntry('error', msg, 'ERR');
+            showBannerMsg(el.toastArea, msg, 'error');
+          });
+        });
+      }
+
+      async function boot() {
+        try {
+          const [sessionData, guideData] = await Promise.all([
+            apiFetch('/api/session', { method: 'POST' }),
+            apiFetch('/api/guides'),
+          ]);
+          state.guides = guideData.guides || {};
+          applySessionState(sessionData);
+          if (state.provider && state.guides[state.provider]) {
+            state.selectedGuideId = state.provider;
+          }
+          populateGuideSelect();
+          connectSSE();
+        } catch (err) {
+          showBannerMsg(el.toastArea, err.message || 'Could not connect to backend.', 'error');
+          setSseStatus('offline');
+        }
+      }
+
+      // --------------------------------------------------------------------- //
+      // Event listeners
+      // --------------------------------------------------------------------- //
+      el.btnOpenGuide.addEventListener('click', () => openGuideDrawer());
+      el.btnKeyStatus.addEventListener('click', () => openGuideDrawer(state.selectedProvider));
+      el.btnBannerSetup.addEventListener('click', () => openGuideDrawer(state.selectedProvider));
+      el.btnCloseGuide.addEventListener('click', closeGuideDrawer);
+      el.guideBackdrop.addEventListener('click', closeGuideDrawer);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && el.guideDrawer.classList.contains('open')) {
+          closeGuideDrawer();
+        }
+      });
+
+      el.guideSelect.addEventListener('change', (e) => {
+        state.selectedGuideId = e.target.value;
+        renderGuideCard();
+      });
+
+      document.querySelectorAll('.provider-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedProvider = btn.dataset.provider;
+          renderProviderButtons();
+          if (state.guides[state.selectedProvider]) {
+            state.selectedGuideId = state.selectedProvider;
+            el.guideSelect.value = state.selectedGuideId;
+            renderGuideCard();
+          }
+        });
+      });
+
+      el.btnToggleKeyVis.addEventListener('click', () => {
+        const show = el.apiKeyInput.type === 'password';
+        el.apiKeyInput.type = show ? 'text' : 'password';
+        el.btnToggleKeyVis.textContent = show ? 'Hide' : 'Show';
+      });
+
+      el.btnToggleCredVis.addEventListener('click', () => {
+        const show = el.credValueInput.type === 'password';
+        el.credValueInput.type = show ? 'text' : 'password';
+        el.btnToggleCredVis.textContent = show ? 'Hide' : 'Show';
+      });
+
+      el.btnToggleLogs.addEventListener('click', () => {
+        const isHidden = el.logPanel.classList.contains('hidden');
+        if (isHidden) {
+          el.logPanel.classList.remove('hidden');
+          el.logPanel.classList.add('flex');
+          el.btnToggleLogs.setAttribute('aria-expanded', 'true');
+        } else {
+          el.logPanel.classList.add('hidden');
+          el.logPanel.classList.remove('flex');
+          el.btnToggleLogs.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      el.btnCloseLogs.addEventListener('click', () => {
+        el.logPanel.classList.add('hidden');
+        el.logPanel.classList.remove('flex');
+        el.btnToggleLogs.setAttribute('aria-expanded', 'false');
+      });
+
+      el.btnClearLogs.addEventListener('click', () => {
+        el.logList.innerHTML = '';
+        state.steps.clear();
+        renderSteps();
+        el.logEmpty.classList.remove('hidden');
+      });
+
+      // Auto-grow textarea & Enter-to-send
+      el.chatInput.addEventListener('input', () => {
+        el.chatInput.style.height = 'auto';
+        el.chatInput.style.height = Math.min(el.chatInput.scrollHeight, 144) + 'px';
+      });
+
+      el.chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          el.chatForm.requestSubmit();
+        }
+      });
+
+      document.querySelectorAll('.starter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          el.chatInput.value = btn.dataset.prompt.replace(/\\n/g, '\n');
+          el.chatInput.dispatchEvent(new Event('input'));
+          el.chatInput.focus();
+        });
+      });
+
+      el.chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideBanner(el.toastArea);
+        const text = el.chatInput.value.trim();
+        if (!text || state.busy) return;
+        addMessage('user', text);
+        el.chatInput.value = '';
+        el.chatInput.style.height = 'auto';
+        try {
+          await apiFetch('/api/chat', {
+            method: 'POST',
+            body: JSON.stringify({ message: text }),
+          });
+        } catch (err) {
+          showBannerMsg(el.toastArea, err.message, 'error');
+        }
+      });
+
+      el.btnContractEdit.addEventListener('click', () => {
+        el.chatInput.focus();
+        if (!el.chatInput.value.trim()) {
+          el.chatInput.placeholder = 'Tell me what to change in the plan…';
+        }
+      });
+
+      el.btnContractConfirm.addEventListener('click', async () => {
+        if (state.busy || !state.contract) return;
+        const missing = (state.contract.required_credentials || []).filter(
+          (item) => item && !item.optional && !state.credential_keys.includes(item.key)
+        );
+        if (missing.length > 0) {
+          const first = missing[0];
+          el.credKeyInput.value = first.key;
+          openGuideDrawer(first.guide_id || first.key, missing);
+          return;
+        }
+        hideBanner(el.toastArea);
+        try {
+          await apiFetch('/api/confirm', { method: 'POST' });
+        } catch (err) {
+          showBannerMsg(el.toastArea, err.message, 'error');
+        }
+      });
+
+      el.apiKeyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideBanner(el.apiKeyFeedback);
+        const key = el.apiKeyInput.value.trim();
+        if (key.length < 10) {
+          showBannerMsg(el.apiKeyFeedback, 'Please paste a valid API key (at least 10 characters).', 'error');
+          return;
+        }
+        el.btnVerifyKey.disabled = true;
+        el.verifyKeyLabel.textContent = 'Verifying live…';
+        try {
+          const data = await apiFetch('/api/key', {
+            method: 'POST',
+            body: JSON.stringify({ provider: state.selectedProvider, api_key: key }),
+          });
+          // Wipe secret from DOM input immediately after success.
+          el.apiKeyInput.value = '';
+          el.apiKeyInput.type = 'password';
+          el.btnToggleKeyVis.textContent = 'Show';
+          applySessionState(data);
+          const modelInfo = data.model ? ` (model: ${data.model})` : '';
+          const msg = data.warning
+            ? `Key verified${modelInfo}. ${data.warning}`
+            : `API key verified and ready${modelInfo}!`;
+          showBannerMsg(el.apiKeyFeedback, msg, data.warning ? 'warn' : 'success');
+          if (state.missingCreds.length === 1 && state.missingCreds[0].key === 'api_key') {
+            state.missingCreds = [];
+            renderGuideCard();
+          }
+        } catch (err) {
+          showBannerMsg(el.apiKeyFeedback, err.message, 'error');
+        } finally {
+          el.btnVerifyKey.disabled = false;
+          el.verifyKeyLabel.textContent = 'Test & Verify Key';
+        }
+      });
+
+      el.credForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideBanner(el.credFeedback);
+        const key = el.credKeyInput.value.trim();
+        const value = el.credValueInput.value.trim();
+        if (!key || !value) {
+          showBannerMsg(el.credFeedback, 'Please enter both a credential name and value.', 'error');
+          return;
+        }
+        el.btnSaveCred.disabled = true;
+        try {
+          const data = await apiFetch('/api/credential', {
+            method: 'POST',
+            body: JSON.stringify({ key, value }),
+          });
+          // Wipe secret from DOM input immediately after success.
+          el.credValueInput.value = '';
+          el.credValueInput.type = 'password';
+          el.btnToggleCredVis.textContent = 'Show';
+          applySessionState(data);
+          state.missingCreds = state.missingCreds.filter((m) => m.key !== key);
+          renderGuideCard();
+          showBannerMsg(el.credFeedback, `Saved '${key}' in session memory.`, 'success');
+        } catch (err) {
+          showBannerMsg(el.credFeedback, err.message, 'error');
+        } finally {
+          el.btnSaveCred.disabled = false;
+        }
+      });
+
+      el.btnResetSession.addEventListener('click', async () => {
+        try {
+          if (state.eventSource) {
+            state.eventSource.close();
+            state.eventSource = null;
+          }
+          await apiFetch('/api/session', { method: 'DELETE' });
+        } catch (_) {}
+        state.seenEventIds.clear();
+        state.steps.clear();
+        state.missingCreds = [];
+        state.contract = null;
+        state.has_api_key = false;
+        state.key_verified = false;
+        state.credential_keys = [];
+        state.mode = 'interviewer';
+        el.messageList.innerHTML = '';
+        el.logList.innerHTML = '';
+        el.logEmpty.classList.remove('hidden');
+        el.welcomeState.classList.remove('hidden');
+        hideBanner(el.toastArea);
+        hideBanner(el.apiKeyFeedback);
+        hideBanner(el.credFeedback);
+        renderSteps();
+        renderChrome();
+        renderContract();
+        renderSavedCreds();
+        await boot();
+      });
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
