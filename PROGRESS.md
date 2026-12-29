@@ -12,7 +12,7 @@ Uses a 4-mode single-agent state machine:
 - [x] PROGRESS.md
 - [x] requirements.txt
 - [x] backend/main.py
-- [ ] backend/agent.py
+- [x] backend/agent.py
 - [x] backend/tools.py
 - [ ] backend/guides.json
 - [ ] frontend/index.html
