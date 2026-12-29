@@ -15,7 +15,7 @@ Uses a 4-mode single-agent state machine:
 - [x] backend/agent.py
 - [x] backend/tools.py
 - [x] backend/guides.json
-- [ ] frontend/index.html
+- [x] frontend/index.html
 
 ## Current Step
-Phase 2 complete and wired into backend/main.py. Next: Phase 3 (backend/guides.json)
+All 4 phases complete!
