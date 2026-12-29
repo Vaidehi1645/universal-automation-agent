@@ -14,7 +14,7 @@ Uses a 4-mode single-agent state machine:
 - [x] backend/main.py
 - [x] backend/agent.py
 - [x] backend/tools.py
-- [ ] backend/guides.json
+- [x] backend/guides.json
 - [ ] frontend/index.html
 
 ## Current Step
