@@ -10,8 +10,8 @@ Uses a 4-mode single-agent state machine:
 
 ## Completed Files
 - [x] PROGRESS.md
-- [ ] requirements.txt
-- [ ] backend/main.py
+- [x] requirements.txt
+- [x] backend/main.py
 - [ ] backend/agent.py
 - [ ] backend/tools.py
 - [ ] backend/guides.json
